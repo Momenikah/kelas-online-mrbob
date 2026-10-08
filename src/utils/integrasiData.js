@@ -60,9 +60,11 @@ const pembayaranAwal = (reg) => ({
   createdAt: reg.createdAt,
 });
 
-const KOLOM_PERPANJANGAN = `rr.id, rr.member_id, rr.request_type, rr.program_id, rr.selected_class, rr.package_name,
-  rr.package_price, rr.transfer_proof, rr.status, rr.notes, rr.admin_notes,
+const KOLOM_PERPANJANGAN = `rr.id, rr.member_id, rr.request_type, rr.program_id, p.name AS program_name, rr.selected_class,
+  rr.package_name, rr.package_price, rr.transfer_proof, rr.status, rr.notes, rr.admin_notes,
   ${keUtc('rr.processed_at')} AS processed_at, ${keUtc('rr.created_at')} AS created_at, ${keUtc('rr.updated_at')} AS updated_at`;
+// Nama program dari tabel programs: selected_class kosong untuk member yang dibuat admin tanpa formulir pendaftaran.
+const DARI_PERPANJANGAN = 'renewal_requests rr LEFT JOIN programs p ON p.id = rr.program_id';
 
 const iso = (v) => (v ? new Date(v).toISOString() : null);
 const pembayaranPerpanjangan = (row) => ({
@@ -71,6 +73,7 @@ const pembayaranPerpanjangan = (row) => ({
   renewalId: row.id,
   requestType: row.request_type,
   programId: row.program_id,
+  programName: row.program_name,
   selectedClass: row.selected_class,
   packageName: row.package_name,
   status: row.status,
@@ -88,6 +91,14 @@ const ambilPendaftaran = async (query, syarat, params) => {
   const kolom = await kolomPendaftaran(query);
   const res = await query(`SELECT ${pilih(kolom, 'r')} FROM member_registrations r WHERE ${syarat}`, params);
   return res.rows.map((row) => rapikan(kolom, row));
+};
+
+// Pemilik pembayaran dari akun member. Perpanjangan member yang dibuat admin tanpa formulir pendaftaran tidak punya
+// pendaftaran, jadi hanya dari sini server lain tahu siapa yang membayar.
+const ambilMember = async (query, ids) => {
+  if (!ids.length) return new Map();
+  const res = await query('SELECT id, name, email, phone FROM users WHERE id = ANY($1::int[])', [ids]);
+  return new Map(res.rows.map((u) => [u.id, { id: u.id, name: u.name, email: u.email, phone: u.phone }]));
 };
 
 // Pendaftaran terbaru tiap member: perpanjangan ditempel ke pendaftaran ini saja, supaya tidak keluar dua kali.
@@ -123,7 +134,7 @@ const daftarPendaftaran = async (query, { limit, mulai, kursorMasuk }) => {
   const userIds = [...new Set(regs.map((r) => r.userId).filter(Boolean))];
   const terbaru = await terbaruPerMember(query, userIds);
   const perpanjangan = userIds.length ? (await query(
-    `SELECT ${KOLOM_PERPANJANGAN} FROM renewal_requests rr WHERE rr.member_id = ANY($1::int[]) ORDER BY rr.id`,
+    `SELECT ${KOLOM_PERPANJANGAN} FROM ${DARI_PERPANJANGAN} WHERE rr.member_id = ANY($1::int[]) ORDER BY rr.id`,
     [userIds]
   )).rows : [];
   const perMember = new Map();
@@ -164,13 +175,17 @@ const daftarTransfer = async (query, { limit, mulai, kursorMasuk }) => {
   const regIds = h.baris.filter((b) => b.jenis === 'registration').map((b) => b.ref_id);
   const renewalIds = h.baris.filter((b) => b.jenis === 'renewal').map((b) => b.ref_id);
   const perpanjangan = renewalIds.length ? (await query(
-    `SELECT ${KOLOM_PERPANJANGAN} FROM renewal_requests rr WHERE rr.id = ANY($1::int[])`, [renewalIds]
+    `SELECT ${KOLOM_PERPANJANGAN} FROM ${DARI_PERPANJANGAN} WHERE rr.id = ANY($1::int[])`, [renewalIds]
   )).rows : [];
   const perpanjanganPerId = new Map(perpanjangan.map((row) => [row.id, row]));
   const terbaru = await terbaruPerMember(query, [...new Set(perpanjangan.map((row) => row.member_id).filter(Boolean))]);
   const semuaRegId = [...new Set([...regIds, ...terbaru.values()])];
   const regs = semuaRegId.length ? await ambilPendaftaran(query, 'r.id = ANY($1::int[])', [semuaRegId]) : [];
   const regPerId = new Map(regs.map((r) => [r.id, r]));
+  const members = await ambilMember(query, [...new Set([
+    ...regIds.map((id) => regPerId.get(id)).filter(Boolean).map((r) => r.userId),
+    ...perpanjangan.map((row) => row.member_id),
+  ].filter(Boolean))]);
 
   const baris = h.baris.map((b) => {
     const approvedAt = keMilidetik(b.kunci);
@@ -183,6 +198,7 @@ const daftarTransfer = async (query, { limit, mulai, kursorMasuk }) => {
         approvedAt,
         registrationDbId: b.ref_id,
         registrationCode: r ? r.registrationCode : null,
+        member: (r && members.get(r.userId)) || null,
         amount: p ? p.amount : null,
         transferProof: p ? p.transferProof : null,
         transferProofUrl: p ? p.transferProofUrl : null,
@@ -203,6 +219,8 @@ const daftarTransfer = async (query, { limit, mulai, kursorMasuk }) => {
       memberId: row ? row.member_id : null,
       registrationDbId: r ? r.id : null,
       registrationCode: r ? r.registrationCode : null,
+      member: (row && members.get(row.member_id)) || null,
+      programName: p ? p.programName : null,
       packageName: p ? p.packageName : null,
       amount: p ? p.amount : null,
       transferProof: p ? p.transferProof : null,

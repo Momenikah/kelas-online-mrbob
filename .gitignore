@@ -3,3 +3,6 @@ node_modules/
 public/uploads/*
 !public/uploads/.gitkeep
 *.log
+
+# API keys handed out by scripts/api-client.js, never committed
+kunci-*.txt

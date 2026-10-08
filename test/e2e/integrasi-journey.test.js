@@ -76,6 +76,13 @@ describe('integration API and Meta split, end to end', { skip: RUN ? false : 'ne
     people.twice = { userId: dua, older: await reg(dua, 'LAMA', 'adult', 'confirmed', 40), newer: await reg(dua, 'BARU', 'adult', 'confirmed', 10) };
     await db.query(`INSERT INTO renewal_requests (member_id, program_id, package_name, package_price, status, created_at, updated_at)
       VALUES ($1, $2, 'VIP', 880000, 'pending', NOW() - interval '5 days', NOW() - interval '5 days')`, [dua, programId]);
+    // A member an admin created without the registration form, with an approved renewal.
+    const tanpa = await user('tanpa-formulir');
+    people.noForm = { userId: tanpa, email: `uji-tanpa-formulir-${stamp}@demo.test` };
+    people.noForm.renewalId = (await db.query(`INSERT INTO renewal_requests
+      (member_id, program_id, package_name, package_price, status, processed_at, created_at, updated_at)
+      VALUES ($1, $2, 'VIP', 880000, 'approved', NOW() - interval '3 days', NOW() - interval '4 days', NOW() - interval '3 days')
+      RETURNING id`, [tanpa, programId])).rows[0].id;
     for (let n = 0; n < 6; n += 1) await reg(await user(`lain${n}`), `LAIN${n}`, n % 2 ? 'kids' : 'adult', n % 3 ? 'confirmed' : 'pending_payment', 20 - n);
   });
 
@@ -191,8 +198,17 @@ describe('integration API and Meta split, end to end', { skip: RUN ? false : 'ne
       const t = rows.find((x) => x.paymentId === `registration:${people[label].regId}`);
       assert.ok(t, label);
       assert.equal(t.registration.registrationCode, people[label].code);
+      assert.equal(t.member.id, people[label].userId);
       assert.equal(t.amount, 980123);
     }
+    const noForm = rows.find((t) => t.paymentId === `renewal:${people.noForm.renewalId}`);
+    assert.ok(noForm, 'a renewal of a member without a registration is listed');
+    assert.equal(noForm.registration, null);
+    assert.deepEqual(
+      { id: noForm.member.id, email: noForm.member.email, programName: noForm.programName, amount: noForm.amount },
+      { id: people.noForm.userId, email: people.noForm.email, programName: 'SPEAK UP 1', amount: 880000 },
+      'it still names who paid and for which program',
+    );
     const deleted = await walk(call, 'deleted-registrations');
     assert.deepEqual(deleted.rows, []);
     cursors.deleted = deleted.cursor;

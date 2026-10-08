@@ -3,6 +3,7 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
+const { ensureToeflTables } = require('../src/utils/toefl');
 
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
@@ -260,6 +261,10 @@ async function migrate() {
       FROM programs p, users u
       WHERE p.name = 'TOEFL Preparation' AND u.role = 'tutor'
     `);
+
+    // Tabel TOEFL tidak ada di init.sql: aplikasi membuatnya saat pertama dipakai. Database baru belum punya,
+    // jadi buat dulu di sini dengan fungsi yang sama.
+    await ensureToeflTables((text, params) => client.query(text, params));
 
     // Bersihkan duplikat simulasi hasil seed lama: ON CONFLICT DO NOTHING di bawah
     // dulu ditulis tanpa unique constraint, sehingga tidak pernah menahan apa pun

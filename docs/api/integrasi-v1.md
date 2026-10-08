@@ -188,7 +188,8 @@ Perpanjangan (`kind` = `renewal`):
 | `kind` | teks | `renewal` |
 | `renewalId` | angka | |
 | `requestType` | teks | `renewal` |
-| `programId`, `selectedClass`, `packageName` | angka, teks | Program yang diperpanjang |
+| `programId`, `programName` | angka, teks | Program yang diperpanjang, contoh `SPEAK UP 1` |
+| `selectedClass`, `packageName` | teks | Kelas dan paket seperti diisi member. `selectedClass` bisa kosong |
 | `status` | teks | `pending`, `approved` (disetujui admin), `rejected`, `cancelled` |
 | `amount` | angka | Harga perpanjangan, rupiah |
 | `transferProof`, `transferProofUrl` | teks | |
@@ -245,12 +246,13 @@ Satu pendaftaran bisa punya lebih dari satu baris.
 | `approvedAt` | waktu | Waktu diterima |
 | `registrationDbId` | angka | `id` pendaftarannya |
 | `registrationCode` | teks | |
-| `renewalId`, `memberId`, `packageName` | angka, teks | Hanya perpanjangan |
+| `member` | objek | Akun yang membayar: `{ id, name, email, phone }`. Selalu terisi, juga saat `registration` bernilai `null` |
+| `renewalId`, `memberId`, `programName`, `packageName` | angka, teks | Hanya perpanjangan |
 | `amount` | angka | Rupiah. Pembayaran awal: total transfer termasuk kode unik. Perpanjangan: harga perpanjangan. |
 | `transferProof`, `transferProofUrl` | teks | |
 | `notes` | teks | Catatan member (perpanjangan), `null` untuk pembayaran awal |
 | `uploadedAt` | waktu | Waktu bukti dikirim |
-| `registration` | objek | Data pendaftaran lengkap (bagian 5) tanpa `changedAt` dan `payments`, dalam keadaan saat dibaca. Untuk perpanjangan: pendaftaran terbaru member itu, atau `null` bila akun member dibuat admin tanpa formulir pendaftaran. Perpanjangan seperti itu hanya muncul di daftar ini, tidak di `payments` pada `/registrations`. |
+| `registration` | objek | Data pendaftaran lengkap (bagian 5) tanpa `changedAt` dan `payments`, dalam keadaan saat dibaca. Untuk perpanjangan: pendaftaran terbaru member itu, atau `null` bila akun member dibuat admin tanpa formulir pendaftaran. Perpanjangan seperti itu hanya muncul di daftar ini, tidak di `payments` pada `/registrations`: pakai `member` dan `programName` untuk tahu siapa yang membayar dan untuk program apa. |
 
 ## 7. Isi satu baris `/deleted-registrations`
 

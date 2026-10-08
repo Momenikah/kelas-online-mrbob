@@ -10,13 +10,12 @@ const net = require('net');
 const path = require('path');
 const { spawn, execFile } = require('child_process');
 const { promisify } = require('util');
-const bcrypt = require('bcryptjs');
 const dotenv = require('dotenv');
 const { Client } = require('pg');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const TOKEN = { adult: 'uji-kunci-adult', kids: 'uji-kunci-kids' };
-const ADMIN = { email: 'admin-uji@demo.test', password: 'UjiAdmin#2026' };
+const ADMIN = { email: 'admin@kelasonline.com', password: 'admin123' }; // seeded by migrations/migrate.js
 
 const pgSettings = () => {
   const file = path.join(ROOT, '.env');
@@ -35,8 +34,8 @@ const childEnv = (extra) => {
 const dbEnv = (conn, name) => ({ DB_HOST: conn.host, DB_PORT: String(conn.port), DB_USER: conn.user, DB_PASSWORD: conn.password, DB_NAME: name });
 const emptyDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kelasonline-uji-'));
 
-// Schema from migrations/init.sql plus one admin. migrate.js is not used: its sample data step fails on a fresh
-// database (it writes to toefl_questions, which init.sql does not create).
+// Built by migrations/migrate.js, the way a new install is, so every run also proves migrate works on an empty
+// database. Its sample data includes the admin in ADMIN.
 const createDatabase = async () => {
   const conn = pgSettings();
   const name = `kelasonline_uji_${process.pid}_${Date.now().toString(36)}`;
@@ -56,12 +55,8 @@ const createDatabase = async () => {
     },
   };
   try {
+    await promisify(execFile)(process.execPath, [path.join(ROOT, 'migrations', 'migrate.js')], { cwd: emptyDir(), env: childEnv(dbEnv(conn, name)) });
     await client.connect();
-    await client.query(fs.readFileSync(path.join(ROOT, 'migrations', 'init.sql'), 'utf8'));
-    await client.query(
-      "INSERT INTO users (name, email, password, role, is_active) VALUES ('Admin Uji', $1, $2, 'admin', true)",
-      [ADMIN.email, await bcrypt.hash(ADMIN.password, 4)],
-    );
   } catch (err) {
     await db.drop();
     throw err;
