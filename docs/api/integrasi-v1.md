@@ -250,7 +250,7 @@ Satu pendaftaran bisa punya lebih dari satu baris.
 | `transferProof`, `transferProofUrl` | teks | |
 | `notes` | teks | Catatan member (perpanjangan), `null` untuk pembayaran awal |
 | `uploadedAt` | waktu | Waktu bukti dikirim |
-| `registration` | objek | Data pendaftaran lengkap (bagian 5) tanpa `changedAt` dan `payments`, dalam keadaan saat dibaca. Untuk perpanjangan: pendaftaran terbaru member itu. |
+| `registration` | objek | Data pendaftaran lengkap (bagian 5) tanpa `changedAt` dan `payments`, dalam keadaan saat dibaca. Untuk perpanjangan: pendaftaran terbaru member itu, atau `null` bila akun member dibuat admin tanpa formulir pendaftaran. Perpanjangan seperti itu hanya muncul di daftar ini, tidak di `payments` pada `/registrations`. |
 
 ## 7. Isi satu baris `/deleted-registrations`
 
