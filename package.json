@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
-    "migrate": "node migrations/migrate.js"
+    "migrate": "node migrations/migrate.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:e2e": "node --test \"test/e2e/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

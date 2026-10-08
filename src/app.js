@@ -41,6 +41,10 @@ app.use(express.json());
 // Method override for PUT/DELETE via forms
 app.use(methodOverride('_method'));
 
+// API integrasi untuk server lain (spec 0002). Dipasang sebelum sesi: panggilan server ke server tidak butuh sesi,
+// flash, atau cek asal form, dan tidak boleh membuat sesi baru di setiap panggilan.
+app.use('/api/integrasi/v1', require('./routes/integrasi'));
+
 // Session
 // sameSite 'lax' menahan form dari situs lain, secure dipakai saat aplikasi
 // benar-benar berjalan di https (APP_URL) supaya localhost tetap bisa login.
@@ -72,7 +76,8 @@ app.use((req, res, next) => {
   res.locals.flashError = req.flash('error');
   // Meta Pixel: ID untuk base code + event yang menunggu ditembakkan di browser
   // (dititipkan lewat session agar tetap terbawa melewati redirect), lalu dihapus.
-  res.locals.metaPixelId = metaPixel.pixelId();
+  // Pixel Adult dan Kids (spec 0002); kosong bila saklar META_CAPI_ENABLED mati.
+  res.locals.metaPixelIds = metaPixel.browserPixelIds();
   res.locals.pixelEvents = (req.session && req.session.pixelEvents) || [];
   if (req.session) req.session.pixelEvents = [];
   next();
@@ -191,6 +196,13 @@ app.listen(PORT, () => {
   ensureRecordingsTable(query)
     .then(() => console.log('Tabel recordings siap.'))
     .catch((err) => console.error('Gagal menyiapkan tabel recording:', err.message));
+  const meta = metaPixel.describeConfig();
+  console.log(`Pixel Meta per program: ${meta.summary}`);
+  meta.warnings.forEach((w) => console.warn(`Meta: ${w}`));
+  const { ensureIntegrasiSchema } = require('./utils/integrasiSchema');
+  ensureIntegrasiSchema(query)
+    .then(() => console.log('Skema API integrasi siap.'))
+    .catch((err) => console.error('Gagal menyiapkan skema API integrasi:', err.message));
   const { ensureLoyaltyTables } = require('./utils/loyalty');
   ensureLoyaltyTables(query)
     .then(() => console.log('Tabel loyalty program siap.'))

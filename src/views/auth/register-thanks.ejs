@@ -102,8 +102,11 @@
 
       <div class="payment-box">
         <div>
-          <span>Total Pembayaran</span>
-          <strong><%= formatCurrency(registration.package_price) %></strong>
+          <span>Total Transfer</span>
+          <strong><%= formatCurrency(paymentTotal) %></strong>
+          <% if (uniqueCode) { %>
+            <small class="payment-code-note">Harga paket <%= formatCurrency(registration.package_price) %> + kode unik <b><%= uniqueCode %></b>. Transfer tepat sampai 3 digit terakhir.</small>
+          <% } %>
           <% if (Number(registration.referral_discount) > 0) { %>
             <small class="payment-discount"><i class="fas fa-gift"></i> Sudah termasuk diskon referral <%= formatCurrency(registration.referral_discount) %></small>
           <% } %>

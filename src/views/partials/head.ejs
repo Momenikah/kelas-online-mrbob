@@ -7,8 +7,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/style.css">
-  <% if (typeof metaPixelId !== 'undefined' && metaPixelId) { %>
-  <!-- Meta Pixel -->
+  <% if (typeof metaPixelIds !== 'undefined' && metaPixelIds.length) { %>
+  <!-- Meta Pixel: Adult (Mas Khabib) dan Kids (Mbak Fadhila), spec 0002.
+       PageView ke keduanya; event pendaftaran hanya ke pixel program pendaftar (trackSingle). -->
   <script>
     !function(f,b,e,v,n,t,s)
     {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -18,14 +19,14 @@
     t.src=v;s=b.getElementsByTagName(e)[0];
     s.parentNode.insertBefore(t,s)}(window, document,'script',
     'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', '<%= metaPixelId %>');
-    fbq('track', 'PageView');
+    <% metaPixelIds.forEach(function (id) { %>fbq('init', '<%= id %>');
+    <% }) %>fbq('track', 'PageView');
     <% (typeof pixelEvents !== 'undefined' ? pixelEvents : []).forEach(function (ev) { %>
-      fbq('track', '<%= ev.eventName %>', <%- JSON.stringify(ev.params || {}) %>, { eventID: '<%= ev.eventId %>' });
+      fbq('trackSingle', '<%= ev.pixelId %>', '<%= ev.eventName %>', <%- JSON.stringify(ev.params || {}).replace(/</g, '\\u003c') %>, { eventID: '<%= ev.eventId %>' });
     <% }) %>
   </script>
-  <noscript><img height="1" width="1" style="display:none"
-    src="https://www.facebook.com/tr?id=<%= metaPixelId %>&ev=PageView&noscript=1"/></noscript>
+  <noscript><% metaPixelIds.forEach(function (id) { %><img height="1" width="1" style="display:none"
+    src="https://www.facebook.com/tr?id=<%= id %>&ev=PageView&noscript=1"/><% }) %></noscript>
   <!-- End Meta Pixel -->
   <% } %>
 </head>

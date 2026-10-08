@@ -27,7 +27,10 @@
       <div class="transfer-callout">
         <div>
           <span>Total yang perlu dibayar</span>
-          <strong><%= formatCurrency(registration.package_price) %></strong>
+          <strong><%= formatCurrency(paymentTotal) %></strong>
+          <% if (uniqueCode) { %>
+            <small>Harga paket <%= formatCurrency(registration.package_price) %> + kode unik <b><%= uniqueCode %></b>. Transfer tepat sampai 3 digit terakhir.</small>
+          <% } %>
           <% if (Number(registration.referral_discount) > 0) { %>
             <small>Sudah termasuk diskon referral <%= formatCurrency(registration.referral_discount) %></small>
           <% } %>

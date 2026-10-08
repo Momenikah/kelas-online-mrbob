@@ -7,6 +7,7 @@ const {
   sendAdminNotificationEmail,
   sendPaymentConfirmedEmail,
   sendAdminPaymentConfirmedEmail,
+  getPaymentTotal,
 } = require('../utils/registrationEmail');
 const { syncRegistration, syncConfirmation } = require('../utils/spreadsheetSync');
 const { STUDY_TIME_SLOTS, PROGRAM_CATALOG } = require('../utils/catalog');
@@ -103,6 +104,12 @@ const regenerateSession = (req, sessionUser, done) => {
 const removeUploadedFile = (file) => {
   if (!file) return;
   fs.unlink(path.join(__dirname, '../../public/uploads', file.filename), () => {});
+};
+
+// Nominal yang ditransfer member: harga paket + kode unik 3 digit, sama dengan "Total Transfer" di email pendaftaran.
+const paymentView = (registration) => {
+  const code = String(registration.phone_last_three || '').trim();
+  return { paymentTotal: getPaymentTotal(registration), uniqueCode: /^\d{3}$/.test(code) ? code : null };
 };
 
 exports.showLogin = (req, res) => {
@@ -378,19 +385,22 @@ exports.register = async (req, res) => {
       console.error('Gagal mengirim email pendaftaran:', mailErr.message);
     }
 
-    // Meta Pixel: CompleteRegistration (browser + CAPI, event_id sama utk dedup).
+    // Meta Pixel: CompleteRegistration (browser + CAPI, event_id sama utk dedup), ke pixel program pendaftar:
+    // Adult ke pixel Mas Khabib, Kids ke pixel Mbak Fadhila (spec 0002).
     const regEventId = metaPixel.newEventId();
     const regValue = payablePrice > 0 ? payablePrice : 0;
     metaPixel.queueBrowserEvent(req, {
+      programType: program_type,
       eventName: 'CompleteRegistration',
       eventId: regEventId,
       params: { value: regValue, currency: 'IDR', content_name: package_name || selected_class || '' },
     });
     metaPixel.sendServerEvent({
+      programType: program_type,
       eventName: 'CompleteRegistration',
       eventId: regEventId,
       eventSourceUrl: metaPixel.fullUrl(req),
-      userData: metaPixel.buildUserData(req, { email, phone }),
+      userData: metaPixel.buildUserData(req, { email, phone, name, city, externalId: registrationCode }),
       customData: { value: regValue, currency: 'IDR', content_name: package_name || selected_class || '' },
     }).catch((e) => console.error('Meta CAPI CompleteRegistration gagal:', e.message));
 
@@ -427,6 +437,7 @@ exports.showRegistrationThanks = async (req, res) => {
     res.render('auth/register-thanks', {
       title: 'Detail Pendaftaran',
       registration,
+      ...paymentView(registration),
       referral,
       success: res.locals.flashSuccess,
       error: res.locals.flashError,
@@ -455,6 +466,7 @@ exports.showTransferConfirmation = async (req, res) => {
     res.render('auth/confirm-transfer', {
       title: 'Konfirmasi Bukti Transfer',
       registration,
+      ...paymentView(registration),
       error: res.locals.flashError,
     });
   } catch (err) {
@@ -571,14 +583,21 @@ exports.confirmTransfer = async (req, res) => {
       console.error('Gagal mengirim email konfirmasi pembayaran:', mailErr.message);
     }
 
-    // Meta Pixel: Purchase saat bukti transfer dikirim (browser + CAPI, dedup).
+    // Meta Pixel: Purchase saat bukti transfer dikirim (browser + CAPI, dedup), ke pixel program pendaftar.
     const buyEventId = metaPixel.newEventId();
     const buyValue = Number(registration.package_price) || 0;
     metaPixel.sendServerEvent({
+      programType: registration.program_type,
       eventName: 'Purchase',
       eventId: buyEventId,
       eventSourceUrl: metaPixel.fullUrl(req),
-      userData: metaPixel.buildUserData(req, { email: registration.email, phone: registration.phone }),
+      userData: metaPixel.buildUserData(req, {
+        email: registration.email,
+        phone: registration.phone,
+        name: registration.name,
+        city: registration.city,
+        externalId: registration.registration_code,
+      }),
       customData: { value: buyValue, currency: 'IDR', content_name: registration.package_name || '' },
     }).catch((e) => console.error('Meta CAPI Purchase gagal:', e.message));
 
@@ -586,6 +605,7 @@ exports.confirmTransfer = async (req, res) => {
     // di sesi, jadi keduanya diisi setelah sesi baru siap.
     return regenerateSession(req, sessionUser, () => {
       metaPixel.queueBrowserEvent(req, {
+        programType: registration.program_type,
         eventName: 'Purchase',
         eventId: buyEventId,
         params: { value: buyValue, currency: 'IDR', content_name: registration.package_name || '' },
