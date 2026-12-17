@@ -1,0 +1,86 @@
+<%- include('../partials/head') %>
+<%- include('../partials/navbar', { activeNav: 'admin' }) %>
+<div class="page-wrapper">
+  <%- include('../partials/flash') %>
+  <div class="sub-banner">
+    <a href="/admin" class="back-link" aria-label="Kembali ke admin"><i class="fas fa-arrow-left"></i></a>
+    <div class="sub-banner-titles">
+      <h1>Sertifikat Luxury</h1>
+      <p class="sub-banner-desc">Unggah sertifikat untuk member Luxury. Hanya penerima yang dapat mengunduhnya.</p>
+    </div>
+  </div>
+  <div class="container">
+    <section class="section-card">
+      <h2 class="section-title"><i class="fas fa-file-arrow-up"></i> Upload Sertifikat</h2>
+      <% if (!members.length) { %>
+        <p>Belum ada member Luxury aktif. Atur status Luxury melalui <a href="/admin/users">Kelola Pengguna</a> terlebih dahulu.</p>
+      <% } else { %>
+        <form action="/admin/luxury-certificates" method="POST" enctype="multipart/form-data">
+          <div class="form-group">
+            <label for="luxury-member">Member penerima <span class="required">*</span></label>
+            <select id="luxury-member" name="member_id" class="form-input" required>
+              <option value="">Pilih member Luxury</option>
+              <% members.forEach(member => { %>
+                <option value="<%= member.id %>"><%= member.name %> — <%= member.email %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="luxury-title">Judul sertifikat <span class="required">*</span></label>
+            <input id="luxury-title" name="title" class="form-input" maxlength="180" required placeholder="Contoh: Sertifikat Luxury Speaking — Oktober 2026">
+          </div>
+          <div class="form-group">
+            <label for="luxury-file">File sertifikat <span class="required">*</span></label>
+            <input id="luxury-file" name="certificate" type="file" class="form-input" accept=".pdf,.jpg,.jpeg,.png" required aria-describedby="luxury-file-help">
+            <small id="luxury-file-help">PDF, JPG, atau PNG. Maksimal 10 MB. Periksa nama penerima dan isi file sebelum mengunggah.</small>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Upload Sertifikat</button>
+        </form>
+      <% } %>
+    </section>
+    <section class="section-card">
+      <h2 class="section-title"><i class="fas fa-award"></i> Sertifikat Member Luxury</h2>
+      <form method="GET" action="/admin/luxury-certificates" class="filter-form">
+        <input name="search" class="form-input" value="<%= search %>" maxlength="180" placeholder="Cari nama, email, atau judul sertifikat" aria-label="Cari sertifikat">
+        <button type="submit" class="btn btn-primary">Cari</button>
+        <% if (search) { %><a href="/admin/luxury-certificates" class="btn btn-outline">Reset</a><% } %>
+      </form>
+      <% if (!certificates.length) { %>
+        <div class="empty-state"><i class="fas fa-award"></i><p><%= search ? 'Tidak ada sertifikat yang cocok dengan pencarian.' : 'Belum ada sertifikat pada halaman ini.' %></p></div>
+      <% } else { %>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th>Member</th><th>Sertifikat</th><th>Diunggah</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              <% certificates.forEach(c => { %>
+                <tr>
+                  <td><strong><%= c.member_name %></strong><br><small><%= c.member_email %></small></td>
+                  <td><strong><%= c.title %></strong><br><small><%= c.mime_type === 'application/pdf' ? 'PDF' : c.mime_type === 'image/png' ? 'PNG' : 'JPG' %> · <%= (c.file_size / 1024 / 1024).toFixed(2) %> MB</small></td>
+                  <td><%= formatDate(c.created_at) %></td>
+                  <td><span class="badge-pill badge-<%= c.is_active ? 'completed' : 'cancelled' %>"><%= c.is_active ? 'Aktif' : 'Dicabut' %></span>
+                    <% if (!c.is_luxury || !c.member_active) { %><br><small>Akses member tidak aktif / bukan Luxury</small><% } %>
+                  </td>
+                  <td><div class="row-actions">
+                    <a href="/admin/luxury-certificates/<%= c.id %>/download" class="btn btn-outline btn-sm"><i class="fas fa-download"></i> Download</a>
+                    <% if (c.is_active || (c.is_luxury && c.member_active)) { %>
+                      <form action="/admin/luxury-certificates/<%= c.id %>/status" method="POST" data-confirm="<%= c.is_active ? 'Cabut akses download sertifikat ini?' : 'Aktifkan kembali sertifikat ini?' %>">
+                        <input type="hidden" name="is_active" value="<%= c.is_active ? 'false' : 'true' %>">
+                        <button class="btn btn-outline btn-sm" type="submit"><%= c.is_active ? 'Cabut Akses' : 'Aktifkan' %></button>
+                      </form>
+                    <% } %>
+                  </div></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+      <nav class="row-actions" aria-label="Halaman sertifikat">
+        <% if (page > 1) { %><a class="btn btn-outline btn-sm" href="?page=<%= page - 1 %>&amp;search=<%= encodeURIComponent(search) %>">Sebelumnya</a><% } %>
+        <% if (page > 1 || hasNext) { %><span>Halaman <%= page %></span><% } %>
+        <% if (hasNext) { %><a class="btn btn-outline btn-sm" href="?page=<%= page + 1 %>&amp;search=<%= encodeURIComponent(search) %>">Berikutnya</a><% } %>
+      </nav>
+    </section>
+  </div>
+</div>
+<%- include('../partials/footer') %>

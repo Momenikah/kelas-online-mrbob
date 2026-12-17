@@ -1,0 +1,35 @@
+<p class="field-hint">Nilai 1–9 dengan kelipatan 0,5. Level, CEFR tiap aspek, dan deskripsi terisi otomatis sesuai Penilaian Speaking Terbaru.</p>
+<p class="field-hint" data-legacy-report hidden>Report ini sebelumnya memakai skala 1–5. Tinjau kembali semua nilai pada skala 1–9 sebelum menyimpan; level dan deskripsi akan mengikuti acuan terbaru.</p>
+<% [
+  ['speaking', 'Fluency'],
+  ['pronunciation', 'Pronunciation'],
+  ['vocabulary', 'Vocabulary'],
+  ['grammar', 'Grammar'],
+  ['understanding', 'Understanding'],
+].forEach(([key, label]) => { %>
+  <div class="personal-report-aspect">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="report-<%= key %>-score"><%= label %> (1–9) <span class="req">*</span></label>
+        <input id="report-<%= key %>-score" type="number" min="1" max="9" step="0.5" name="<%= key %>_score" class="form-input" required placeholder="Contoh: 3 atau 3,5">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="report-<%= key %>-level">Level &amp; CEFR</label>
+        <input id="report-<%= key %>-level" type="text" data-level="<%= key %>" class="form-input" readonly placeholder="Otomatis dari nilai">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="report-<%= key %>-note">Deskripsi <%= label %></label>
+      <textarea id="report-<%= key %>-note" name="<%= key %>_note" class="form-textarea" rows="2" readonly placeholder="Otomatis dari nilai"></textarea>
+    </div>
+  </div>
+<% }) %>
+<div class="form-group">
+  <label class="form-label" for="report-cefr">CEFR keseluruhan <span class="req">*</span></label>
+  <input id="report-cefr" type="text" name="cefr_score" class="form-input" placeholder="Contoh: A2" required aria-describedby="report-cefr-hint">
+  <small class="field-hint" id="report-cefr-hint">Diisi tutor. Dokumen acuan menentukan CEFR per aspek, tanpa rumus CEFR gabungan.</small>
+</div>
+<div class="form-row">
+  <div class="form-group"><label class="form-label">Before <span class="req">*</span></label><textarea name="before" class="form-textarea" rows="3" required></textarea></div>
+  <div class="form-group"><label class="form-label">After <span class="req">*</span></label><textarea name="after" class="form-textarea" rows="3" required></textarea></div>
+</div>

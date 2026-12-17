@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const memberController = require('../controllers/memberController');
+const luxuryCertificates = require('../controllers/luxuryCertificateController');
 const loyaltyController = require('../controllers/loyaltyController');
 const { requireRole, requireLuxury } = require('../middleware/auth');
 const upload = require('../middleware/upload');
@@ -36,6 +37,8 @@ const classPhotoUpload = (req, res, next) => {
 };
 
 router.get('/', isMember, memberController.dashboard);
+router.get('/luxury-certificates', requireRole('member'), requireLuxury, luxuryCertificates.memberIndex);
+router.get('/luxury-certificates/:id/download', requireRole('member'), requireLuxury, luxuryCertificates.memberDownload);
 router.get('/schedule', isMember, memberController.schedule);
 router.get('/module', isMember, memberController.module);
 router.get('/presence', isMember, memberController.presence);

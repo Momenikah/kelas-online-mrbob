@@ -22,6 +22,7 @@
 
 const crypto = require('crypto');
 const { pool, query } = require('../config/database');
+const { fetchSheetRows } = require('./scheduleSheetFetch');
 
 const sourceUrl = () => process.env.SCHEDULE_SOURCE_URL || '';
 const isConfigured = () => Boolean(sourceUrl());
@@ -102,30 +103,8 @@ function parseJamRange(v) {
   return [normTime(parts[0] || ''), normTime(parts[1] || '')];
 }
 
-// ---- fetch -----------------------------------------------------------------
-async function fetchSheetRows() {
-  const url = sourceUrl();
-  if (!url) throw new Error('SCHEDULE_SOURCE_URL belum dikonfigurasi.');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetch(url, { redirect: 'follow', signal: controller.signal });
-    if (!res.ok) throw new Error(`Sumber sheet merespons HTTP ${res.status}`);
-    const data = await res.json();
-    const rows = Array.isArray(data) ? data : (Array.isArray(data.rows) ? data.rows : []);
-    // normalise every row's keys to snake_case lowercase
-    return rows.map((r) => {
-      const o = {};
-      Object.keys(r || {}).forEach((k) => { o[normKey(k)] = r[k]; });
-      return o;
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 // ---- reconcile -------------------------------------------------------------
-async function syncSchedulesFromSheet({ triggeredBy = 'manual' } = {}) {
+async function runScheduleSync({ triggeredBy = 'manual' } = {}) {
   const summary = { ok: false, added: 0, updated: 0, cancelled: 0, skipped: 0, errorCount: 0, totalRows: 0, errors: [], message: '' };
   if (!isConfigured()) {
     summary.message = 'SCHEDULE_SOURCE_URL belum dikonfigurasi.';
@@ -285,13 +264,15 @@ async function syncSchedulesFromSheet({ triggeredBy = 'manual' } = {}) {
 
     // Cancel sheet-sourced schedules that vanished from the sheet.
     // Safety: never mass-cancel when the sheet returned zero usable rows.
-    if (seenIds.length > 0) {
+    if (seenIds.length > 0 && summary.errorCount === 0) {
       const cancelled = await client.query(
         `UPDATE schedules SET status='cancelled'
          WHERE source='sheet' AND status <> 'cancelled' AND NOT (external_id = ANY($1))`,
         [seenIds]
       );
       summary.cancelled = cancelled.rowCount || 0;
+    } else if (summary.errorCount > 0) {
+      summary.errors.push('Pembatalan jadwal dilewati karena ada baris yang gagal divalidasi.');
     } else if (summary.totalRows === 0) {
       summary.errors.push('Sheet kosong / tidak ada baris valid — pembatalan dilewati demi keamanan.');
     }
@@ -305,6 +286,9 @@ async function syncSchedulesFromSheet({ triggeredBy = 'manual' } = {}) {
     await client.query('ROLLBACK');
     summary.message = `Gagal sinkronisasi: ${err.message}`;
     summary.ok = false;
+    summary.added = 0;
+    summary.updated = 0;
+    summary.cancelled = 0;
   } finally {
     client.release();
   }
@@ -331,6 +315,29 @@ async function getLastSyncRun() {
   } catch (e) { return null; }
 }
 
+// Manual and automatic requests share one in-flight job in this app process.
+// Background jobs always settle to a summary so a disconnected HTTP request
+// cannot cause an unhandled rejection or leave the busy flag stuck.
+let activeSync = null;
+let syncState = { running: false, startedAt: null, finishedAt: null, result: null };
+function getScheduleSyncStatus() {
+  return { ...syncState, result: syncState.result ? { ...syncState.result } : null };
+}
+function syncSchedulesFromSheet(options = {}) {
+  if (activeSync) return activeSync;
+  syncState = { running: true, startedAt: new Date().toISOString(), finishedAt: null, result: null };
+  activeSync = Promise.resolve().then(() => runScheduleSync(options)).catch(async () => {
+    const summary = { ok: false, added: 0, updated: 0, cancelled: 0, errorCount: 0, totalRows: 0, errors: [], message: 'Sync jadwal gagal diproses. Silakan coba kembali atau hubungi admin server.' };
+    await logRun(summary, options.triggeredBy || 'manual');
+    return summary;
+  }).then(summary => {
+    const { ok, added, updated, cancelled, errorCount, totalRows, message } = summary;
+    syncState = { ...syncState, running: false, finishedAt: new Date().toISOString(), result: { ok, added, updated, cancelled, errorCount, totalRows, message } };
+    return summary;
+  }).finally(() => { activeSync = null; });
+  return activeSync;
+}
+
 // ---- auto poller -----------------------------------------------------------
 let pollTimer = null;
 function startSchedulePoller() {
@@ -339,6 +346,10 @@ function startSchedulePoller() {
     return;
   }
   const minutes = Number(process.env.SCHEDULE_SYNC_INTERVAL_MINUTES);
+  if (process.env.SCHEDULE_SYNC_INTERVAL_MINUTES !== undefined && minutes === 0) {
+    console.log('Sync Jadwal: auto-sync nonaktif; sync manual tetap tersedia.');
+    return;
+  }
   const interval = Number.isFinite(minutes) && minutes > 0 ? minutes : 10;
   if (pollTimer) clearInterval(pollTimer);
   let running = false;
@@ -365,6 +376,7 @@ module.exports = {
   ensureScheduleSyncSchema,
   syncSchedulesFromSheet,
   getLastSyncRun,
+  getScheduleSyncStatus,
   startSchedulePoller,
   isScheduleSyncConfigured: isConfigured,
 };

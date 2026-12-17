@@ -7,6 +7,8 @@
     const d = cert.details || {};
     const scores = d.scores || {};
     const improvement = d.improvement || {};
+    const usesSpeakingRubric = d.assessment_version === 'speaking-1-9-v1';
+    const assessments = d.assessments || {};
     const recipientName = cert.member_name || user.name;
     const category = d.category || '';
     const categoryLower = String(category).toLowerCase();
@@ -398,18 +400,18 @@
         <div class="v l report-tutor-label">Tutor's Name :</div>
         <div class="v l report-tutor-value"><%= show(d.tutor_name, '-') %></div>
         <div class="v l report-score-strip">
-          <span>Speaking</span><span>Vocabulary</span><span>Grammar</span><span>Pronunciation</span><span>Understanding</span><span></span>
+          <span><%= usesSpeakingRubric ? 'Fluency' : 'Speaking' %></span><span>Vocabulary</span><span>Grammar</span><span>Pronunciation</span><span>Understanding</span><span>CEFR</span>
         </div>
         <div class="v l report-score-values">
           <% miniVals.forEach((val) => { %><span><%= show(val, '') %></span><% }) %>
         </div>
         <div class="v l report-main-table">
-          <div class="table-head">Section</div><div class="table-head">Score</div><div class="table-head">Result</div><div class="table-head">Notes</div>
-          <% rowKeys.forEach((key, i) => { %>
-            <div class="section-cell"><%= ['Speaking', 'Vocabulary', 'Grammar', 'Pronunciation', 'Understanding'][i] %></div>
-            <div><%= show(scores[key], '') %></div>
-            <div><%= scores[key] ? resultLabel(scores[key]) : '' %></div>
-            <div class="notes-cell"><%= show(notes[noteKeys[i]], '') %></div>
+          <div class="table-head">Section</div><div class="table-head">Score</div><div class="table-head"><%= usesSpeakingRubric ? 'Level / CEFR' : 'Result' %></div><div class="table-head"><%= usesSpeakingRubric ? 'Description' : 'Notes' %></div>
+          <% rowKeys.forEach((key, i) => { const assessment = assessments[noteKeys[i]] || {}; %>
+            <div class="section-cell"><%= [usesSpeakingRubric ? 'Fluency' : 'Speaking', 'Vocabulary', 'Grammar', 'Pronunciation', 'Understanding'][i] %></div>
+            <div><%= show(scores[key], '') %><%= usesSpeakingRubric ? ' / 9' : '' %></div>
+            <div><%= usesSpeakingRubric ? [assessment.cefr, assessment.level].filter(Boolean).join(' · ') : (scores[key] ? resultLabel(scores[key]) : '') %></div>
+            <div class="notes-cell"><%= show(usesSpeakingRubric ? assessment.description : notes[noteKeys[i]], '') %></div>
           <% }) %>
         </div>
         <div class="v l report-improvement-head"><span>Before</span><span>After</span></div>

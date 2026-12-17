@@ -1,0 +1,39 @@
+<%- include('../partials/head') %>
+<%- include('../partials/navbar', { activeNav: 'member' }) %>
+<div class="page-wrapper">
+  <%- include('../partials/flash') %>
+  <div class="sub-banner">
+    <a href="/member" class="back-link" aria-label="Kembali ke dashboard"><i class="fas fa-arrow-left"></i></a>
+    <div class="sub-banner-titles">
+      <h1>Sertifikat Luxury</h1>
+      <p class="sub-banner-desc">Sertifikat khusus Luxury Class yang diterbitkan admin untuk Anda.</p>
+    </div>
+  </div>
+  <div class="container">
+    <% if (!certificates.length) { %>
+      <div class="section-card empty-state">
+        <i class="fas fa-award"></i>
+        <p>Sertifikat Anda belum tersedia.</p>
+        <small>Sertifikat akan muncul di sini setelah diunggah oleh admin.</small>
+      </div>
+    <% } else { %>
+      <div class="cert-member-grid">
+        <% certificates.forEach(c => { %>
+          <article class="cert-member-card">
+            <div class="cert-member-meta">
+              <div><span>Luxury Class</span><h2><%= c.title %></h2></div>
+              <div class="cert-member-badges">
+                <span><i class="fas fa-calendar"></i> <%= formatDate(c.created_at) %></span>
+                <span><%= c.mime_type === 'application/pdf' ? 'PDF' : c.mime_type === 'image/png' ? 'PNG' : 'JPG' %> · <%= (c.file_size / 1024 / 1024).toFixed(2) %> MB</span>
+              </div>
+            </div>
+            <div class="cert-member-actions">
+              <a class="btn btn-primary" href="/member/luxury-certificates/<%= c.id %>/download"><i class="fas fa-download"></i> Download Sertifikat</a>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/footer') %>

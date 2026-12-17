@@ -37,13 +37,14 @@
     <%
       const _cfg = (typeof syncConfigured !== 'undefined') ? syncConfigured : false;
       const _last = (typeof lastSync !== 'undefined') ? lastSync : null;
+      const _running = typeof syncStatus !== 'undefined' && syncStatus.running;
     %>
     <div class="section-card">
       <div class="schedule-card-head">
         <h3 class="section-title"><i class="fab fa-google-drive"></i> Sync dari Google Sheet</h3>
         <span class="sync-status <%= _cfg ? 'is-on' : 'is-off' %>">
           <i class="fas fa-<%= _cfg ? 'plug-circle-check' : 'plug-circle-xmark' %>"></i>
-          <%= _cfg ? 'Sumber terhubung' : 'Sumber belum dikonfigurasi' %>
+          <%= _cfg ? 'Sumber dikonfigurasi' : 'Sumber belum dikonfigurasi' %>
         </span>
       </div>
       <p class="field-hint">Aplikasi menarik data dari tab <strong>Master Jadwal</strong>. Baris baru ditambah, yang diubah diperbarui, dan yang dihapus dari sheet akan <strong>dibatalkan</strong> (histori tetap tersimpan). Auto-sync berjalan berkala; klik tombol untuk menarik sekarang.</p>
@@ -58,13 +59,18 @@
         </div>
       <% } %>
 
-      <form action="/admin/schedule-sync" method="POST" class="form-actions" style="margin-top:14px">
+      <div id="schedule-sync-progress" class="sync-last" role="status" aria-live="polite" data-running="<%= _running ? 'true' : 'false' %>" <%= _running ? '' : 'hidden' %>>
+        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+        <div><strong id="schedule-sync-progress-title">Sync jadwal sedang berjalan</strong><small id="schedule-sync-progress-text">Mengambil dan memproses Google Sheet. Anda boleh meninggalkan halaman ini; proses tetap berjalan.</small></div>
+      </div>
+      <form id="schedule-sync-form" action="/admin/schedule-sync" method="POST" class="form-actions" style="margin-top:14px">
         <a href="/admin/available-times/export.csv" class="btn btn-outline"><i class="fas fa-download"></i> Export Available Time</a>
         <a href="/admin/presences/export.csv" class="btn btn-outline"><i class="fas fa-download"></i> Export Presensi</a>
-        <button type="submit" class="btn btn-primary" <%= _cfg ? '' : 'disabled' %>>
+        <button id="schedule-sync-button" type="submit" class="btn btn-primary" data-configured="<%= _cfg ? 'true' : 'false' %>" <%= _cfg && !_running ? '' : 'disabled' %>>
           <i class="fas fa-rotate"></i> Sync Sekarang
         </button>
       </form>
+      <noscript><p class="field-hint">Muat ulang halaman untuk melihat hasil sync terbaru.</p></noscript>
       <% if (!_cfg) { %>
         <div class="csv-schema-box">
           <strong>Aktifkan:</strong> deploy Apps Script (doGet) lalu isi <code>SCHEDULE_SOURCE_URL</code> di <code>.env</code> &amp; restart. Kolom sheet: <code>id, tutor_email, program_name, title, date, start_time, end_time, location, meeting_link, notes, member_emails</code>
@@ -248,4 +254,5 @@
   </div>
 </div>
 
+<script src="/js/schedule-sync.js"></script>
 <%- include('../partials/footer') %>

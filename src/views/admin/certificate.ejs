@@ -174,38 +174,9 @@
           <input type="text" name="title" id="acTitle" class="form-input" required value="Sertifikat Kelulusan">
         </div>
 
-        <div class="cert-extra-section" data-ac-section="personal">
+        <div class="cert-extra-section" data-ac-section="personal" data-personal-report>
           <h4>Personal Report</h4>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Speaking (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="speaking_score" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">Pronunciation (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="pronunciation_score" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Vocabulary (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="vocabulary_score" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">Grammar (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="grammar_score" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Understanding (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="understanding_score" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">CEFR <span class="req">*</span></label><input type="text" name="cefr_score" class="form-input" placeholder="Contoh: B2 Proficiency" required></div>
-          </div>
-          <h4 style="margin-top:18px;">Notes per Section</h4>
-          <p class="field-hint">Catatan tiap bagian — tampil di kolom <strong>Notes</strong> pada Personal Report.</p>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Notes Speaking <span class="req">*</span></label><input type="text" name="speaking_note" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">Notes Vocabulary <span class="req">*</span></label><input type="text" name="vocabulary_note" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Notes Grammar <span class="req">*</span></label><input type="text" name="grammar_note" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">Notes Pronunciation <span class="req">*</span></label><input type="text" name="pronunciation_note" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Notes Understanding <span class="req">*</span></label><input type="text" name="understanding_note" class="form-input" required></div>
-            <div class="form-group"></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Before <span class="req">*</span></label><textarea name="before" class="form-textarea" rows="3" required></textarea></div>
-            <div class="form-group"><label class="form-label">After <span class="req">*</span></label><textarea name="after" class="form-textarea" rows="3" required></textarea></div>
-          </div>
+          <%- include('../shared/personal-report-fields') %>
         </div>
 
         <div class="cert-extra-section" data-ac-section="toefl" style="display:none">
@@ -242,6 +213,8 @@
   </div>
 </div>
 
+<script src="/js/speaking-assessment.js"></script>
+<script src="/js/personal-report-form.js"></script>
 <script>
 <%
   const acData = {};
@@ -257,6 +230,7 @@ window.AC_DATA = <%- JSON.stringify(acData).replace(/</g, '\\u003c') %>;
 // Tampilkan hanya bagian nilai yang sesuai kategori; field bagian lain dinonaktifkan
 // supaya tidak ikut terkirim (nama field sengaja sama dengan form tutor).
 function acSections() {
+  updatePersonalReport(document.getElementById('adminCertForm'));
   const cat = document.getElementById('acCategory').value || '';
   const map = {
     personal: cat.includes('Speaking') || cat.includes('Holiday'),
@@ -287,6 +261,7 @@ function acSet(name, value) {
 function newAdminCert() {
   const form = document.getElementById('adminCertForm');
   form.reset();
+  form.querySelector('[data-legacy-report]').hidden = true;
   form.action = '/admin/certificate';
   document.getElementById('adminCertModalTitle').textContent = 'Terbitkan Sertifikat';
   document.getElementById('acSubmit').innerHTML = '<i class="fas fa-award"></i> Terbitkan';
@@ -298,6 +273,7 @@ function editAdminCert(id) {
   if (!c) return;
   const d = c.details || {};
   const form = document.getElementById('adminCertForm');
+  form.querySelector('[data-legacy-report]').hidden = d.assessment_version === SpeakingAssessment.version;
   form.action = '/admin/certificate/' + id + '/update';
   document.getElementById('adminCertModalTitle').textContent = 'Edit Sertifikat';
   document.getElementById('acSubmit').innerHTML = '<i class="fas fa-save"></i> Simpan Perubahan';
@@ -331,6 +307,7 @@ function editAdminCert(id) {
   const imp = d.improvement || {};
   acSet('before', imp.before);
   acSet('after', imp.after);
+  updatePersonalReport(form);
 
   toggleModal('adminCertModal');
 }

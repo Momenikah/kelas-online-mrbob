@@ -3,6 +3,7 @@ node_modules/
 public/uploads/*
 !public/uploads/.gitkeep
 *.log
+storage/luxury-certificates/
 
 # API keys handed out by scripts/api-client.js, never committed
 kunci-*.txt

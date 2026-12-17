@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const adminController = require('../controllers/adminController');
+const luxuryCertificates = require('../controllers/luxuryCertificateController');
 const loyaltyController = require('../controllers/loyaltyController');
 const { requireRole } = require('../middleware/auth');
 const uploadDoc = require('../middleware/uploadDoc');
@@ -39,6 +40,10 @@ const scheduleCsvUpload = (req, res, next) => {
 };
 
 router.get('/', isAdmin, adminController.dashboard);
+router.get('/luxury-certificates', isAdmin, luxuryCertificates.adminIndex);
+router.post('/luxury-certificates', isAdmin, luxuryCertificates.uploadMiddleware, luxuryCertificates.create);
+router.get('/luxury-certificates/:id/download', isAdmin, luxuryCertificates.adminDownload);
+router.post('/luxury-certificates/:id/status', isAdmin, luxuryCertificates.setStatus);
 router.get('/support-feedback', isAdmin, adminController.supportFeedback);
 router.post('/support-feedback/:id/status', isAdmin, adminController.updateSupportFeedbackStatus);
 router.get('/users', isAdmin, adminController.users);
@@ -110,6 +115,7 @@ router.get('/schedule-plot', isAdmin, adminController.schedulePlot);
 router.post('/schedule-plot', isAdmin, adminController.generateSchedulePlot);
 router.get('/schedule-import', isAdmin, adminController.scheduleImport);
 router.post('/schedule-sync', isAdmin, adminController.scheduleSyncNow);
+router.get('/schedule-sync/status', isAdmin, adminController.scheduleSyncStatus);
 router.get('/schedule-import/template.csv', isAdmin, adminController.downloadScheduleTemplate);
 router.post('/schedule-import', isAdmin, scheduleCsvUpload, adminController.importScheduleCsv);
 router.post('/schedule-import/schedule/:id/delete', isAdmin, adminController.deleteSchedule);

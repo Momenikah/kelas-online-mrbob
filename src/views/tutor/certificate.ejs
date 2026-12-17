@@ -100,7 +100,7 @@
           <select name="member_id" id="certMemberSelect" class="form-input" required onchange="updateProgramFromMember(this)">
             <option value="">-- Pilih Member --</option>
             <% members.forEach(m => { %>
-              <option value="<%= m.id %>" data-email="<%= m.email %>" data-program="<%= m.program_id %>" data-program-name="<%= m.program_name %>" data-attended="<%= m.attended %>">
+              <option value="<%= m.id %>" data-member-name="<%= m.name %>" data-email="<%= m.email %>" data-program="<%= m.program_id %>" data-program-name="<%= m.program_name %>" data-attended="<%= m.attended %>">
                 <%= m.name %> (<%= m.program_name %>) — <%= m.attended %> pertemuan
               </option>
             <% }) %>
@@ -137,39 +137,9 @@
           <input type="text" name="title" id="certTitle" class="form-input" required value="Sertifikat Kelulusan" placeholder="Contoh: Sertifikat Kelulusan">
         </div>
 
-        <div class="cert-extra-section" data-section="personal">
+        <div class="cert-extra-section" data-section="personal" data-personal-report>
           <h4>Personal Report</h4>
-          <p class="field-hint">Hanya untuk kategori Speaking dan Holiday.</p>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Speaking (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="speaking_score" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">Pronunciation (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="pronunciation_score" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Vocabulary (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="vocabulary_score" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">Grammar (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="grammar_score" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Understanding (1-5) <span class="req">*</span></label><input type="number" min="1" max="5" name="understanding_score" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">CEFR <span class="req">*</span></label><input type="text" name="cefr_score" class="form-input" placeholder="Contoh: B2 Proficiency" required></div>
-          </div>
-          <h4 style="margin-top:18px;">Notes per Section</h4>
-          <p class="field-hint">Catatan singkat tiap bagian dari tutor — tampil di kolom <strong>Notes</strong> pada Personal Report.</p>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Notes Speaking <span class="req">*</span></label><input type="text" name="speaking_note" class="form-input" placeholder="mis. Lancar, perlu latihan intonasi" required></div>
-            <div class="form-group"><label class="form-label">Notes Vocabulary <span class="req">*</span></label><input type="text" name="vocabulary_note" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Notes Grammar <span class="req">*</span></label><input type="text" name="grammar_note" class="form-input" required></div>
-            <div class="form-group"><label class="form-label">Notes Pronunciation <span class="req">*</span></label><input type="text" name="pronunciation_note" class="form-input" required></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Notes Understanding <span class="req">*</span></label><input type="text" name="understanding_note" class="form-input" required></div>
-            <div class="form-group"></div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Before <span class="req">*</span></label><textarea name="before" class="form-textarea" rows="3" required></textarea></div>
-            <div class="form-group"><label class="form-label">After <span class="req">*</span></label><textarea name="after" class="form-textarea" rows="3" required></textarea></div>
-          </div>
+          <%- include('../shared/personal-report-fields') %>
         </div>
 
         <div class="cert-extra-section" data-section="toefl" style="display:none">
@@ -240,12 +210,12 @@
                   <span class="pv-report-member" id="previewReportMember">Member's Name : -</span>
                   <span class="pv-report-tutor">Tutor's Name : <%= user.name %></span>
                   <div class="pv-report-score-strip">
-                    <span>Speaking</span>
+                    <span>Fluency</span>
                     <span>Vocabulary</span>
                     <span>Grammar</span>
                     <span>Pronunciation</span>
                     <span>Understanding</span>
-                    <span></span>
+                    <span>CEFR</span>
                   </div>
                   <div class="pv-report-scores">
                     <b id="pvReportSpeaking">-</b>
@@ -254,6 +224,15 @@
                     <b id="pvReportPronunciation">-</b>
                     <b id="pvReportUnderstanding">-</b>
                     <b id="pvReportCefr">-</b>
+                  </div>
+                  <div class="pv-report-table">
+                    <div class="table-head">Section</div><div class="table-head">Score</div><div class="table-head">Level / CEFR</div><div class="table-head">Description</div>
+                    <% [['speaking', 'Fluency'], ['vocabulary', 'Vocabulary'], ['grammar', 'Grammar'], ['pronunciation', 'Pronunciation'], ['understanding', 'Understanding']].forEach(([key, label]) => { %>
+                      <div class="section-cell"><%= label %></div>
+                      <div data-preview-score="<%= key %>"></div>
+                      <div data-preview-level="<%= key %>"></div>
+                      <div data-preview-description="<%= key %>"></div>
+                    <% }) %>
                   </div>
                 </div>
               </div>
@@ -288,6 +267,8 @@
   </div>
 </div>
 
+<script src="/js/speaking-assessment.js"></script>
+<script src="/js/personal-report-form.js"></script>
 <script>
 function updateProgramFromMember(select) {
   const opt = select.options[select.selectedIndex];
@@ -315,13 +296,14 @@ function updateCertificateSections() {
   updateCertificatePreview();
 }
 function updateCertificatePreview() {
+  updatePersonalReport(document.getElementById('certForm'));
   const category = document.querySelector('input[name="category"]:checked')?.value || '-';
   const isPersonal = category.includes('Speaking') || category.includes('Holiday');
   const isToefl = category.includes('TOEFL');
   const isIelts = category.includes('IELTS');
   const memberSelect = document.getElementById('certMemberSelect');
   const memberOpt = memberSelect.options[memberSelect.selectedIndex];
-  const memberText = memberOpt && memberOpt.value ? memberOpt.textContent.replace(/\s*\([^)]*\)\s*$/, '').trim() : 'Pilih member';
+  const memberText = memberOpt && memberOpt.value ? memberOpt.dataset.memberName : 'Pilih member';
   const program = document.getElementById('programLabelHidden').value || '-';
   const period = document.getElementById('certPeriod').value || '-';
   const grade = document.getElementById('certGrade').value || '-';
@@ -380,11 +362,20 @@ function updateCertificatePreview() {
   document.getElementById('pvReportPronunciation').textContent = getValue('input[name="pronunciation_score"]');
   document.getElementById('pvReportUnderstanding').textContent = getValue('input[name="understanding_score"]');
   document.getElementById('pvReportCefr').textContent = getValue('input[name="cefr_score"]');
+  SpeakingAssessment.keys.forEach((key) => {
+    const assessment = SpeakingAssessment.assess(key, getValue(`input[name="${key}_score"]`, ''));
+    reportSheet.querySelector(`[data-preview-score="${key}"]`).textContent = assessment ? `${assessment.score} / 9` : '';
+    reportSheet.querySelector(`[data-preview-level="${key}"]`).textContent = assessment ? `${assessment.cefr} · ${assessment.level}` : '';
+    reportSheet.querySelector(`[data-preview-description="${key}"]`).textContent = assessment ? assessment.description : '';
+  });
 
   const hasBase = memberOpt && memberOpt.value && program !== '-' && period !== '-' && grade !== '-';
   const hasScore = isPersonal
     ? ['input[name="speaking_score"]', 'input[name="vocabulary_score"]', 'input[name="grammar_score"]', 'input[name="pronunciation_score"]', 'input[name="understanding_score"]']
-      .every((selector) => getValue(selector, '') !== '')
+      .every((selector) => {
+        const field = document.querySelector('#certForm ' + selector);
+        return field.value.trim() !== '' && field.checkValidity();
+      })
     : isToefl
       ? ['input[name="listening_score"]', 'input[name="structure_score"]', 'input[name="reading_score"]', 'input[name="total_score"]']
         .every((selector) => getValue(selector, '') !== '')
@@ -459,6 +450,9 @@ function certSubmitBtn() {
 function newCert() {
   const form = document.getElementById('certForm');
   form.reset();
+  document.getElementById('programIdHidden').value = '';
+  document.getElementById('programLabelHidden').value = '';
+  form.querySelector('[data-legacy-report]').hidden = true;
   form.action = '/tutor/certificate';
   document.getElementById('certModalTitle').textContent = 'Terbitkan Sertifikat';
   certSubmitBtn().innerHTML = '<i class="fas fa-award"></i> Terbitkan';
@@ -470,6 +464,7 @@ function editCert(id) {
   if (!c) return;
   const d = c.details || {};
   const form = document.getElementById('certForm');
+  form.querySelector('[data-legacy-report]').hidden = d.assessment_version === SpeakingAssessment.version;
   form.action = '/tutor/certificate/' + id + '/update';
   document.getElementById('certModalTitle').textContent = 'Edit Sertifikat';
   certSubmitBtn().innerHTML = '<i class="fas fa-save"></i> Simpan Perubahan';
@@ -483,7 +478,7 @@ function editCert(id) {
 
   // Member option — inject if it isn't in the enrolled list
   const sel = document.getElementById('certMemberSelect');
-  let opt = Array.from(sel.options).find((o) => o.value === String(c.member_id));
+  let opt = Array.from(sel.options).find((o) => o.value === String(c.member_id) && o.dataset.program === String(c.program_id));
   if (!opt) {
     opt = document.createElement('option');
     opt.value = c.member_id;
@@ -491,9 +486,10 @@ function editCert(id) {
     opt.dataset.program = c.program_id;
     opt.dataset.programName = c.program_name;
     opt.dataset.email = d.member_email || '';
+    opt.dataset.memberName = c.member_name;
     sel.appendChild(opt);
   }
-  sel.value = String(c.member_id);
+  sel.selectedIndex = Array.from(sel.options).indexOf(opt);
   document.getElementById('programIdHidden').value = c.program_id || '';
   document.getElementById('programLabelHidden').value = d.program_label || c.program_name || '';
   document.getElementById('memberEmail').value = d.member_email || '';

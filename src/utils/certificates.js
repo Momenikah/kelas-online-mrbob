@@ -1,3 +1,5 @@
+const speakingAssessment = require('../../public/js/speaking-assessment');
+
 const ensureCertificateDetailsColumn = async (query) => {
   await query(`ALTER TABLE certificates ADD COLUMN IF NOT EXISTS details JSONB DEFAULT '{}'::jsonb`);
 };
@@ -8,17 +10,12 @@ const certificateCategoryAllowsPersonalReport = (category = '') => {
 };
 
 const PERSONAL_REPORT_REQUIRED_FIELDS = [
-  ['speaking_score', 'Speaking score'],
+  ['speaking_score', 'Fluency score'],
   ['pronunciation_score', 'Pronunciation score'],
   ['vocabulary_score', 'Vocabulary score'],
   ['grammar_score', 'Grammar score'],
   ['understanding_score', 'Understanding score'],
   ['cefr_score', 'CEFR'],
-  ['speaking_note', 'Notes Speaking'],
-  ['vocabulary_note', 'Notes Vocabulary'],
-  ['grammar_note', 'Notes Grammar'],
-  ['pronunciation_note', 'Notes Pronunciation'],
-  ['understanding_note', 'Notes Understanding'],
   ['before', 'Before'],
   ['after', 'After'],
 ];
@@ -28,6 +25,13 @@ const missingRequiredPersonalReportFields = (body = {}) => {
   return PERSONAL_REPORT_REQUIRED_FIELDS
     .filter(([key]) => String(body[key] || '').trim() === '')
     .map(([, label]) => label);
+};
+
+const invalidPersonalReportScores = (body = {}) => {
+  if (!certificateCategoryAllowsPersonalReport(body.category)) return [];
+  return speakingAssessment.keys
+    .filter((key) => speakingAssessment.parseScore(body[`${key}_score`]) === null)
+    .map((key) => speakingAssessment.labels[key]);
 };
 
 const normalizeCertificateDetails = (body = {}) => {
@@ -44,7 +48,7 @@ const normalizeCertificateDetails = (body = {}) => {
     improvement: {},
   };
 
-  // Per-section notes filled by the tutor (shown in the Personal Report "Notes" column).
+  // Personal Report descriptions are replaced with authoritative rubric text below.
   ['speaking', 'vocabulary', 'grammar', 'pronunciation', 'understanding'].forEach((key) => {
     const v = body[`${key}_note`];
     if (v !== undefined && String(v).trim() !== '') details.notes[key] = String(v).trim();
@@ -67,6 +71,17 @@ const normalizeCertificateDetails = (body = {}) => {
   });
 
   if (certificateCategoryAllowsPersonalReport(category)) {
+    if (invalidPersonalReportScores(body).length) {
+      throw new RangeError('Nilai Personal Report harus 1–9 dengan kelipatan 0,5.');
+    }
+    details.assessment_version = speakingAssessment.version;
+    details.assessments = {};
+    speakingAssessment.keys.forEach((key) => {
+      const assessment = speakingAssessment.assess(key, body[`${key}_score`]);
+      details.assessments[key] = assessment;
+      details.scores[`${key}_score`] = String(assessment.score);
+      details.notes[key] = assessment.description;
+    });
     details.improvement.before = String(body.before || '').trim();
     details.improvement.after = String(body.after || '').trim();
   }
@@ -79,4 +94,5 @@ module.exports = {
   normalizeCertificateDetails,
   certificateCategoryAllowsPersonalReport,
   missingRequiredPersonalReportFields,
+  invalidPersonalReportScores,
 };

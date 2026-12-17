@@ -12,6 +12,7 @@ const {
   ensureCertificateDetailsColumn,
   normalizeCertificateDetails,
   missingRequiredPersonalReportFields,
+  invalidPersonalReportScores,
 } = require('../utils/certificates');
 const { SUPPORT_EMAIL, sendSupportFeedback } = require('../utils/supportEmail');
 const { saveSupportFeedback, updateSupportFeedbackEmailStatus } = require('../utils/supportFeedback');
@@ -1594,18 +1595,33 @@ exports.issueCertificate = async (req, res) => {
       req.flash('error', `Personal Report wajib diisi: ${missingPersonalReport.join(', ')}.`);
       return res.redirect('/tutor/certificate');
     }
+    const invalidScores = invalidPersonalReportScores(req.body);
+    if (invalidScores.length) {
+      req.flash('error', `Nilai ${invalidScores.join(', ')} harus 1–9 dengan kelipatan 0,5.`);
+      return res.redirect('/tutor/certificate');
+    }
     const details = normalizeCertificateDetails(req.body);
     const certNum = `CERT-${Date.now()}-${member_id}`;
     const inserted = await query(
       `INSERT INTO certificates (member_id, program_id, title, certificate_number, details)
-       VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING
+       SELECT $1::int, $2::int, $3, $4, $5::jsonb
+       WHERE EXISTS (
+         SELECT 1 FROM schedule_members sm
+         JOIN schedules s ON s.id = sm.schedule_id
+         JOIN users u ON u.id = sm.member_id
+         WHERE sm.member_id = $1 AND s.program_id = $2
+           AND s.tutor_id = $6 AND u.role = 'member'
+       )
+       ON CONFLICT DO NOTHING
        RETURNING id`,
-      [member_id, program_id, title, certNum, JSON.stringify(details)]
+      [member_id, program_id, String(title || '').trim() || 'Sertifikat Kelulusan', certNum, JSON.stringify(details), req.session.user.id]
     );
-    if (inserted.rows[0]) {
-      syncCertificate(inserted.rows[0].id)
-        .catch((e) => console.error('Gagal sinkronisasi sertifikat ke spreadsheet:', e.message));
+    if (!inserted.rows.length) {
+      req.flash('error', 'Sertifikat tidak diterbitkan. Pastikan member dan program berada dalam jadwal mengajar Anda.');
+      return res.redirect('/tutor/certificate');
     }
+    syncCertificate(inserted.rows[0].id)
+      .catch((e) => console.error('Gagal sinkronisasi sertifikat ke spreadsheet:', e.message));
     req.flash('success', 'Sertifikat berhasil diterbitkan.');
     res.redirect('/tutor/certificate');
   } catch (err) {
@@ -1623,6 +1639,11 @@ exports.updateCertificate = async (req, res) => {
     const missingPersonalReport = missingRequiredPersonalReportFields(req.body);
     if (missingPersonalReport.length) {
       req.flash('error', `Personal Report wajib diisi: ${missingPersonalReport.join(', ')}.`);
+      return res.redirect('/tutor/certificate');
+    }
+    const invalidScores = invalidPersonalReportScores(req.body);
+    if (invalidScores.length) {
+      req.flash('error', `Nilai ${invalidScores.join(', ')} harus 1–9 dengan kelipatan 0,5.`);
       return res.redirect('/tutor/certificate');
     }
     const details = normalizeCertificateDetails(req.body);

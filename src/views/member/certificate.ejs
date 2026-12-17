@@ -34,6 +34,7 @@
             try { d = JSON.parse(d || '{}'); } catch (e) { d = {}; }
           }
           const scores = d.scores || {};
+          const usesSpeakingRubric = d.assessment_version === 'speaking-1-9-v1';
           const category = String(d.category || '').toLowerCase();
           const isToefl = category.includes('toefl');
           const isIelts = category.includes('ielts');
@@ -113,12 +114,17 @@
               <% if (scores.cefr_score) { %><strong><%= scores.cefr_score %></strong><% } %>
             </div>
             <div class="cert-member-report-scores">
-              <span>Speaking <b><%= show(scores.speaking_score) %></b></span>
-              <span>Vocabulary <b><%= show(scores.vocabulary_score) %></b></span>
-              <span>Grammar <b><%= show(scores.grammar_score) %></b></span>
-              <span>Pronunciation <b><%= show(scores.pronunciation_score) %></b></span>
-              <span>Understanding <b><%= show(scores.understanding_score) %></b></span>
+              <span><%= usesSpeakingRubric ? 'Fluency' : 'Speaking' %> <b><%= show(scores.speaking_score) %><%= usesSpeakingRubric ? ' / 9' : '' %></b></span>
+              <span>Vocabulary <b><%= show(scores.vocabulary_score) %><%= usesSpeakingRubric ? ' / 9' : '' %></b></span>
+              <span>Grammar <b><%= show(scores.grammar_score) %><%= usesSpeakingRubric ? ' / 9' : '' %></b></span>
+              <span>Pronunciation <b><%= show(scores.pronunciation_score) %><%= usesSpeakingRubric ? ' / 9' : '' %></b></span>
+              <span>Understanding <b><%= show(scores.understanding_score) %><%= usesSpeakingRubric ? ' / 9' : '' %></b></span>
             </div>
+            <% if (usesSpeakingRubric) { %>
+              <% Object.entries(d.assessments || {}).forEach(([key, assessment]) => { %>
+                <p><strong><%= key === 'speaking' ? 'Fluency' : key.charAt(0).toUpperCase() + key.slice(1) %> — <%= assessment.cefr %> · <%= assessment.level %>:</strong> <%= assessment.description %></p>
+              <% }) %>
+            <% } %>
             <% if (improvement.before || improvement.after) { %>
               <p><strong>Before:</strong> <%= show(improvement.before, '-') %></p>
               <p><strong>After:</strong> <%= show(improvement.after, '-') %></p>

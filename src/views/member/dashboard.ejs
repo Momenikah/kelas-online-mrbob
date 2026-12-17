@@ -176,6 +176,15 @@
         <span class="menu-label">E-Certificate</span>
       </div>
 
+      <% if (user.is_luxury) { %>
+        <a class="menu-card" href="/member/luxury-certificates">
+          <div class="menu-icon-wrap">
+            <span class="card-badge badge-vip">Luxury Class</span>
+            <div class="menu-icon menu-icon-vip"><i class="fas fa-award"></i></div>
+          </div>
+          <span class="menu-label">Sertifikat Luxury</span>
+        </a>
+      <% } %>
       <div class="menu-card <%= !user.is_luxury ? 'menu-card-locked' : '' %>" onclick="window.location='/member/toefl'">
         <div class="menu-icon-wrap">
           <span class="card-badge badge-vip">Luxury Class</span>

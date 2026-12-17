@@ -14,6 +14,7 @@ const { syncSchedule, syncCertificate, syncRenewal } = require('../utils/spreads
 const {
   syncSchedulesFromSheet,
   getLastSyncRun,
+  getScheduleSyncStatus,
   isScheduleSyncConfigured,
 } = require('../utils/scheduleSheetSync');
 const { sendScheduleNotificationEmails } = require('../utils/scheduleEmail');
@@ -22,6 +23,7 @@ const {
   ensureCertificateDetailsColumn,
   normalizeCertificateDetails,
   missingRequiredPersonalReportFields,
+  invalidPersonalReportScores,
 } = require('../utils/certificates');
 const { ensureSupportFeedbackTable } = require('../utils/supportFeedback');
 const { ensureRenewalRequestsTable, renewalStatuses } = require('../utils/renewalRequests');
@@ -1018,6 +1020,7 @@ exports.scheduleImport = async (req, res) => {
       stats,
       syncConfigured: isScheduleSyncConfigured(),
       lastSync,
+      syncStatus: getScheduleSyncStatus(),
       previewRows: [],
       result: null,
       errorReportId: null,
@@ -1037,17 +1040,21 @@ exports.scheduleSyncNow = async (req, res) => {
       req.flash('error', 'Sumber Google Sheet belum dikonfigurasi (SCHEDULE_SOURCE_URL kosong).');
       return res.redirect('/admin/schedule-import');
     }
-    const s = await syncSchedulesFromSheet({ triggeredBy: `admin:${req.session.user.id}` });
-    if (s.ok) {
-      req.flash('success', `Sync jadwal selesai — ${s.message}.`);
-    } else {
-      req.flash('error', `Sync jadwal gagal: ${s.message}`);
-    }
+    const alreadyRunning = getScheduleSyncStatus().running;
+    void syncSchedulesFromSheet({ triggeredBy: `admin:${req.session.user.id}` });
+    req.flash('success', alreadyRunning
+      ? 'Sync jadwal sedang berjalan. Status akan diperbarui otomatis.'
+      : 'Sync jadwal dimulai. Proses berjalan di latar belakang; status akan diperbarui otomatis.');
   } catch (err) {
     console.error(err);
     req.flash('error', 'Gagal menjalankan sync jadwal.');
   }
   return res.redirect('/admin/schedule-import');
+};
+
+exports.scheduleSyncStatus = (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json(getScheduleSyncStatus());
 };
 
 exports.importScheduleCsv = async (req, res) => {
@@ -2446,6 +2453,11 @@ exports.issueCertificate = async (req, res) => {
       req.flash('error', `Personal Report wajib diisi: ${missingPersonalReport.join(', ')}.`);
       return res.redirect('/admin/certificate');
     }
+    const invalidScores = invalidPersonalReportScores(req.body);
+    if (invalidScores.length) {
+      req.flash('error', `Nilai ${invalidScores.join(', ')} harus 1–9 dengan kelipatan 0,5.`);
+      return res.redirect('/admin/certificate');
+    }
     const details = normalizeCertificateDetails(req.body);
     const certNum = `CERT-${Date.now()}-${member_id}`;
     const inserted = await query(
@@ -2470,6 +2482,11 @@ exports.updateCertificate = async (req, res) => {
     const missingPersonalReport = missingRequiredPersonalReportFields(req.body);
     if (missingPersonalReport.length) {
       req.flash('error', `Personal Report wajib diisi: ${missingPersonalReport.join(', ')}.`);
+      return res.redirect('/admin/certificate');
+    }
+    const invalidScores = invalidPersonalReportScores(req.body);
+    if (invalidScores.length) {
+      req.flash('error', `Nilai ${invalidScores.join(', ')} harus 1–9 dengan kelipatan 0,5.`);
       return res.redirect('/admin/certificate');
     }
     const details = normalizeCertificateDetails(req.body);
